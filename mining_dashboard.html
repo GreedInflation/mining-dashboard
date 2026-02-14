@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitcoin Mining Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-card: #111827;
+            --bg-card-hover: #1a2235;
+            --border: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent-blue: #3b82f6;
+            --accent-orange: #f59e0b;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-purple: #8b5cf6;
+            --accent-cyan: #06b6d4;
+            --miner1-color: #3b82f6;
+            --miner2-color: #f59e0b;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #111827 0%, #1a1a2e 100%);
+            border-bottom: 1px solid var(--border);
+            padding: 20px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header-left { display: flex; align-items: center; gap: 16px; }
+        .header h1 { font-size: 24px; font-weight: 700; }
+        .header h1 span { color: var(--accent-orange); }
+        .btc-price-badge {
+            background: linear-gradient(135deg, #f59e0b22, #f59e0b11);
+            border: 1px solid #f59e0b44;
+            border-radius: 12px;
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btc-price-badge .label { color: var(--text-muted); font-size: 12px; }
+        .btc-price-badge .price { color: var(--accent-orange); font-size: 18px; font-weight: 700; }
+        .btc-price-badge .change { font-size: 12px; font-weight: 600; }
+        .btc-price-badge .change.up { color: var(--accent-green); }
+        .btc-price-badge .change.down { color: var(--accent-red); }
+        .header-right { display: flex; align-items: center; gap: 12px; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-green); animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .last-updated { color: var(--text-muted); font-size: 12px; }
+        .btn {
+            background: var(--accent-blue);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .btn:hover { filter: brightness(1.2); transform: translateY(-1px); }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+        .btn-outline:hover { border-color: var(--accent-blue); color: var(--accent-blue); }
+        .container { max-width: 1440px; margin: 0 auto; padding: 24px 32px; }
+
+        /* Network Stats Bar */
+        .network-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .network-stat {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .network-stat .icon {
+            width: 40px; height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        .network-stat .info .label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .network-stat .info .value { font-size: 16px; font-weight: 700; margin-top: 2px; }
+
+        /* Miner Comparison Grid */
+        .miners-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+        .miner-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        .miner-header {
+            padding: 20px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+        .miner-header .miner-name-group { display: flex; align-items: center; gap: 12px; }
+        .miner-avatar {
+            width: 40px; height: 40px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 16px;
+        }
+        .miner-header .name { font-size: 16px; font-weight: 700; }
+        .miner-header .pool { font-size: 12px; color: var(--text-muted); }
+        .miner-status {
+            display: flex; align-items: center; gap: 6px;
+            padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
+        }
+        .miner-status.online { background: #10b98122; color: var(--accent-green); }
+        .miner-status.offline { background: #ef444422; color: var(--accent-red); }
+        .miner-status .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+        .miner-metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1px;
+            background: var(--border);
+        }
+        .miner-metric {
+            background: var(--bg-card);
+            padding: 16px 20px;
+            text-align: center;
+        }
+        .miner-metric .metric-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+        .miner-metric .metric-value { font-size: 20px; font-weight: 700; }
+        .miner-metric .metric-unit { font-size: 11px; color: var(--text-muted); margin-left: 2px; }
+        .miner-metric .metric-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+        /* Charts Section */
+        .charts-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+        }
+        .chart-card.full-width { grid-column: 1 / -1; }
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .chart-header h3 { font-size: 15px; font-weight: 600; }
+        .chart-tabs { display: flex; gap: 4px; }
+        .chart-tab {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .chart-tab.active { background: var(--accent-blue); border-color: var(--accent-blue); color: white; }
+        .chart-container { position: relative; height: 250px; }
+        .chart-container.tall { height: 300px; }
+
+        /* Profitability Table */
+        .profit-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        .profit-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 16px; }
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+        td { padding: 12px; font-size: 14px; border-bottom: 1px solid var(--border); }
+        tr:last-child td { border-bottom: none; }
+        .highlight { color: var(--accent-green); font-weight: 600; }
+        .miner-tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        /* Settings Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            padding: 32px;
+        }
+        .modal h2 { font-size: 20px; margin-bottom: 24px; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .form-group input, .form-group select {
+            width: 100%;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 14px;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--accent-blue); }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .form-section { margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+        .form-section h3 { font-size: 14px; color: var(--accent-blue); margin-bottom: 16px; }
+        .form-section:nth-child(3) h3 { color: var(--accent-orange); }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+
+        /* Connection test */
+        .ip-row { display: flex; gap: 8px; align-items: flex-end; }
+        .ip-row .form-group { flex: 1; margin-bottom: 0; }
+        .btn-test {
+            background: var(--accent-purple);
+            color: white;
+            border: none;
+            padding: 10px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            height: 42px;
+            transition: all 0.2s;
+        }
+        .btn-test:hover { filter: brightness(1.2); }
+        .btn-test.success { background: var(--accent-green); }
+        .btn-test.fail { background: var(--accent-red); }
+        .conn-badge {
+            display: inline-block;
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-left: 8px;
+            font-weight: 600;
+        }
+        .conn-badge.live { background: #10b98122; color: var(--accent-green); }
+        .conn-badge.manual { background: #64748b22; color: var(--text-muted); }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .miners-grid, .charts-row, .network-bar { grid-template-columns: 1fr; }
+            .container { padding: 16px; }
+        }
+        @media (max-width: 768px) {
+            .header { flex-direction: column; gap: 12px; align-items: flex-start; }
+            .miner-metrics { grid-template-columns: repeat(2, 1fr); }
+            .form-row { grid-template-columns: 1fr; }
+            .network-bar { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <h1>&#9874; <span>BTC</span> Mining Dashboard</h1>
+            <div class="btc-price-badge">
+                <div>
+                    <div class="label">BTC/USD</div>
+                    <div class="price" id="btcPrice">$--,---</div>
+                </div>
+                <div class="change" id="btcChange">--%</div>
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="status-dot"></div>
+            <span class="last-updated" id="lastUpdated">Last updated: --</span>
+            <button class="btn btn-outline" onclick="refreshData()">&#8635; Refresh</button>
+            <button class="btn" onclick="openSettings()">&#9881; Settings</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Network Stats -->
+        <div class="network-bar">
+            <div class="network-stat">
+                <div class="icon" style="background:#3b82f622;color:var(--accent-blue);">&#9939;</div>
+                <div class="info">
+                    <div class="label">Network Hashrate</div>
+                    <div class="value" id="netHashrate">-- EH/s</div>
+                </div>
+            </div>
+            <div class="network-stat">
+                <div class="icon" style="background:#8b5cf622;color:var(--accent-purple);">&#9878;</div>
+                <div class="info">
+                    <div class="label">Difficulty</div>
+                    <div class="value" id="netDifficulty">-- T</div>
+                </div>
+            </div>
+            <div class="network-stat">
+                <div class="icon" style="background:#10b98122;color:var(--accent-green);">&#9830;</div>
+                <div class="info">
+                    <div class="label">Block Height</div>
+                    <div class="value" id="blockHeight">---,---</div>
+                </div>
+            </div>
+            <div class="network-stat">
+                <div class="icon" style="background:#06b6d422;color:var(--accent-cyan);">&#9201;</div>
+                <div class="info">
+                    <div class="label">Next Halving</div>
+                    <div class="value" id="nextHalving">-- blocks</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Miner Cards -->
+        <div class="miners-grid">
+            <!-- Miner 1 -->
+            <div class="miner-card" id="miner1Card">
+                <div class="miner-header">
+                    <div class="miner-name-group">
+                        <div class="miner-avatar" style="background:#3b82f622;color:var(--miner1-color);" id="miner1Avatar">M</div>
+                        <div>
+                            <div class="name" id="miner1Name">Miner 1</div>
+                            <div class="pool" id="miner1Pool">Pool: Not configured</div>
+                        </div>
+                    </div>
+                    <div class="miner-status online" id="miner1Status">
+                        <div class="dot"></div>
+                        Online
+                    </div>
+                </div>
+                <div class="miner-metrics">
+                    <div class="miner-metric">
+                        <div class="metric-label">Hashrate</div>
+                        <div class="metric-value" id="m1Hashrate">--<span class="metric-unit">TH/s</span></div>
+                        <div class="metric-sub" id="m1HashrateAvg">24h avg: --</div>
+                    </div>
+                    <div class="miner-metric">
+                        <div class="metric-label">Temperature</div>
+                        <div class="metric-value" id="m1Temp">--<span class="metric-unit">&deg;C</span></div>
+                        <div class="metric-sub" id="m1TempStatus">--</div>
+                    </div>
+                    <div class="miner-metric">
+                        <div class="metric-label">Power Draw</div>
+                        <div class="metric-value" id="m1Power">--<span class="metric-unit">W</span></div>
+                        <div class="metric-sub" id="m1Efficiency">-- J/TH</div>
+                    </div>
+                    <div class="miner-metric">
+                        <div class="metric-label">Daily Earnings</div>
+                        <div class="metric-value highlight" id="m1EarningsBTC">-- BTC</div>
+                        <div class="metric-sub" id="m1EarningsUSD">$--</div>
+                    </div>
+                    <div class="miner-metric">
+                        <div class="metric-label">Shares (A / R)</div>
+                        <div class="metric-value" id="m1Shares">-- / --</div>
+                        <div class="metric-sub" id="m1RejectRate">Reject: --%</div>
+                    </div>
+                    <div class="miner-metric">
+                        <div class="metric-label">Uptime</div>
+                        <div class="metric-value" id="m1Uptime">--</div>
+                        <div class="metric-sub" id="m1UptimePct">--%</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Miner 2 -->
+            <div class="miner-card" id="miner2Card">
+                <div class="miner-header">
+                    <div class="miner-name-group">
+                        <div class="miner-avatar" style="background:#f59e0b22;color:var(--miner2-color);" id="miner2Avatar">F</div>
+                        <div>
+                            <div class="name" id="miner2Name">Miner 2</div>
+                            <div class="pool" id="miner2Pool">Pool: Not configured</div>
+                        </div>
+                    </div>
+                    <div class="miner-status online" id="miner2Status">
+                        <div class="dot"></div>
+                        Online
+                    </div>
+                </div>
+                <div class="miner-metrics">
+                    <div class="miner-metric">
+                        <div class="metric-label">Hashrate</div>
+                        <div class="metric-value" id="m2Hashrate">--<span class="metric-unit">TH/s</span></div>
+                        <div class="metric-sub" id="m2HashrateAvg">24h avg: --</div>
+                    </div>
+                    <div class="miner-metric">
+                        <div class="metric-label">Temperature</div>
+                        <div class="metric-value" id="m2Temp">--<span class="metric-unit">&deg;C</span></div>
+                        <div class="metric-sub" id="m2TempStatus">--</div>
+                    </div>
+                    <div class="miner-metric">
+                        <div class="metric-label">Power Draw</div>
+                        <div class="metric-value" id="m2Power">--<span class="metric-unit">W</span></div>
+                        <div class="metric-sub" id="m2Efficiency">-- J/TH</div>
+                    </div>
+                    <div class="miner-metric">
+                        <div class="metric-label">Daily Earnings</div>
+                        <div class="metric-value highlight" id="m2EarningsBTC">-- BTC</div>
+                        <div class="metric-sub" id="m2EarningsUSD">$--</div>
+                    </div>
+                    <div class="miner-metric">
+                        <div class="metric-label">Shares (A / R)</div>
+                        <div class="metric-value" id="m2Shares">-- / --</div>
+                        <div class="metric-sub" id="m2RejectRate">Reject: --%</div>
+                    </div>
+                    <div class="miner-metric">
+                        <div class="metric-label">Uptime</div>
+                        <div class="metric-value" id="m2Uptime">--</div>
+                        <div class="metric-sub" id="m2UptimePct">--%</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-row">
+            <div class="chart-card full-width">
+                <div class="chart-header">
+                    <h3>Hashrate Over Time</h3>
+                    <div class="chart-tabs">
+                        <button class="chart-tab active" onclick="setHashratePeriod('24h', this)">24H</button>
+                        <button class="chart-tab" onclick="setHashratePeriod('7d', this)">7D</button>
+                        <button class="chart-tab" onclick="setHashratePeriod('30d', this)">30D</button>
+                    </div>
+                </div>
+                <div class="chart-container tall"><canvas id="hashrateChart"></canvas></div>
+            </div>
+        </div>
+
+        <div class="charts-row">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <h3>Daily Earnings (BTC)</h3>
+                    <div class="chart-tabs">
+                        <button class="chart-tab active" onclick="setEarningsPeriod('7d', this)">7D</button>
+                        <button class="chart-tab" onclick="setEarningsPeriod('30d', this)">30D</button>
+                    </div>
+                </div>
+                <div class="chart-container"><canvas id="earningsChart"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <h3>Temperature &amp; Power</h3>
+                </div>
+                <div class="chart-container"><canvas id="tempPowerChart"></canvas></div>
+            </div>
+        </div>
+
+        <div class="charts-row">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <h3>Share Distribution</h3>
+                </div>
+                <div class="chart-container"><canvas id="sharesChart"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <h3>Efficiency Comparison</h3>
+                </div>
+                <div class="chart-container"><canvas id="efficiencyChart"></canvas></div>
+            </div>
+        </div>
+
+        <!-- Profitability Table -->
+        <div class="profit-card">
+            <h3>Profitability Projections</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Miner</th>
+                        <th>Daily Revenue</th>
+                        <th>Daily Power Cost</th>
+                        <th>Daily Profit</th>
+                        <th>Weekly Profit</th>
+                        <th>Monthly Profit</th>
+                        <th>Yearly Profit</th>
+                        <th>ROI Estimate</th>
+                    </tr>
+                </thead>
+                <tbody id="profitTable">
+                    <tr><td colspan="8" style="text-align:center;color:var(--text-muted);">Configure miners in settings to see projections</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal">
+            <h2>&#9881; Dashboard Settings</h2>
+
+            <div class="form-section">
+                <h3>&#9874; Miner 1 (You)</h3>
+                <div class="form-group">
+                    <label>Miner Name</label>
+                    <input type="text" id="s_m1Name" placeholder="e.g., Dave's Bitaxe">
+                </div>
+                <div class="form-group">
+                    <label>AxeOS IP Address / URL</label>
+                    <div class="ip-row">
+                        <div class="form-group">
+                            <input type="text" id="s_m1IP" placeholder="e.g., 192.168.1.100 or bitaxe-1.local">
+                        </div>
+                        <button class="btn-test" id="s_m1Test" onclick="testConnection(1)">Test</button>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Mining Pool</label>
+                        <select id="s_m1Pool">
+                            <option value="manual">Manual Entry</option>
+                            <option value="f2pool">F2Pool</option>
+                            <option value="slushpool">Braiins Pool</option>
+                            <option value="viabtc">ViaBTC</option>
+                            <option value="antpool">AntPool</option>
+                            <option value="nicehash">NiceHash</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Hardware Model</label>
+                        <select id="s_m1Model">
+                            <option value="custom">Custom</option>
+                            <option value="S21">Antminer S21 (200 TH/s, 3500W)</option>
+                            <option value="S21XP">Antminer S21 XP (270 TH/s, 3645W)</option>
+                            <option value="S19XP">Antminer S19 XP (140 TH/s, 3010W)</option>
+                            <option value="S19Pro">Antminer S19 Pro (110 TH/s, 3250W)</option>
+                            <option value="M50S">WhatsMiner M50S (126 TH/s, 3276W)</option>
+                            <option value="M60S">WhatsMiner M60S (186 TH/s, 3422W)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Wallet Address or Pool API Key</label>
+                    <input type="text" id="s_m1Wallet" placeholder="Enter BTC wallet address or API key">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Hashrate (TH/s)</label>
+                        <input type="number" id="s_m1Hashrate" placeholder="e.g., 140">
+                    </div>
+                    <div class="form-group">
+                        <label>Power Consumption (W)</label>
+                        <input type="number" id="s_m1Power" placeholder="e.g., 3010">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Electricity Cost ($/kWh)</label>
+                        <input type="number" id="s_m1ElecCost" step="0.01" placeholder="e.g., 0.10">
+                    </div>
+                    <div class="form-group">
+                        <label>Hardware Cost ($) (for ROI)</label>
+                        <input type="number" id="s_m1HardwareCost" placeholder="e.g., 5000">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3>&#9874; Miner 2 (Friend)</h3>
+                <div class="form-group">
+                    <label>Miner Name</label>
+                    <input type="text" id="s_m2Name" placeholder="e.g., Alex's Bitaxe">
+                </div>
+                <div class="form-group">
+                    <label>AxeOS IP Address / URL</label>
+                    <div class="ip-row">
+                        <div class="form-group">
+                            <input type="text" id="s_m2IP" placeholder="e.g., 192.168.1.101 or bitaxe-2.local">
+                        </div>
+                        <button class="btn-test" id="s_m2Test" onclick="testConnection(2)">Test</button>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Mining Pool</label>
+                        <select id="s_m2Pool">
+                            <option value="manual">Manual Entry</option>
+                            <option value="f2pool">F2Pool</option>
+                            <option value="slushpool">Braiins Pool</option>
+                            <option value="viabtc">ViaBTC</option>
+                            <option value="antpool">AntPool</option>
+                            <option value="nicehash">NiceHash</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Hardware Model</label>
+                        <select id="s_m2Model">
+                            <option value="custom">Custom</option>
+                            <option value="S21">Antminer S21 (200 TH/s, 3500W)</option>
+                            <option value="S21XP">Antminer S21 XP (270 TH/s, 3645W)</option>
+                            <option value="S19XP">Antminer S19 XP (140 TH/s, 3010W)</option>
+                            <option value="S19Pro">Antminer S19 Pro (110 TH/s, 3250W)</option>
+                            <option value="M50S">WhatsMiner M50S (126 TH/s, 3276W)</option>
+                            <option value="M60S">WhatsMiner M60S (186 TH/s, 3422W)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Wallet Address or Pool API Key</label>
+                    <input type="text" id="s_m2Wallet" placeholder="Enter BTC wallet address or API key">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Hashrate (TH/s)</label>
+                        <input type="number" id="s_m2Hashrate" placeholder="e.g., 110">
+                    </div>
+                    <div class="form-group">
+                        <label>Power Consumption (W)</label>
+                        <input type="number" id="s_m2Power" placeholder="e.g., 3250">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Electricity Cost ($/kWh)</label>
+                        <input type="number" id="s_m2ElecCost" step="0.01" placeholder="e.g., 0.12">
+                    </div>
+                    <div class="form-group">
+                        <label>Hardware Cost ($) (for ROI)</label>
+                        <input type="number" id="s_m2HardwareCost" placeholder="e.g., 3500">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section" style="border-bottom:none;padding-bottom:0;">
+                <h3 style="color:var(--accent-purple);">&#128339; Auto-Refresh</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Refresh Interval</label>
+                        <select id="s_refreshInterval">
+                            <option value="60">Every 1 minute</option>
+                            <option value="300" selected>Every 5 minutes</option>
+                            <option value="600">Every 10 minutes</option>
+                            <option value="0">Manual only</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn btn-outline" onclick="closeSettings()">Cancel</button>
+                <button class="btn" onclick="saveSettings()">Save &amp; Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // ===== STATE =====
+    const HARDWARE_PRESETS = {
+        S21:    { hashrate: 200, power: 3500 },
+        S21XP:  { hashrate: 270, power: 3645 },
+        S19XP:  { hashrate: 140, power: 3010 },
+        S19Pro: { hashrate: 110, power: 3250 },
+        M50S:   { hashrate: 126, power: 3276 },
+        M60S:   { hashrate: 186, power: 3422 },
+    };
+
+    let state = {
+        btcPrice: 0,
+        btcChange24h: 0,
+        networkHashrate: 0,
+        difficulty: 0,
+        blockHeight: 0,
+        miners: [
+            {
+                name: 'My Miner', ip: '', pool: 'manual', model: 'custom', wallet: '',
+                hashrate: 500, power: 15, elecCost: 0.10, hardwareCost: 600,
+                temp: 55, accepted: 15234, rejected: 12, uptime: 99.7,
+                axeosConnected: false, hashrate1h: 0, hashrate10m: 0,
+                fanRpm: 0, fanSpeed: 0, bestDiff: 0, bestSessionDiff: 0,
+                uptimeSeconds: 0, asicModel: '', stratumUrl: '', stratumUser: '',
+                frequency: 0, voltage: 0, hostname: '', vrTemp: 0,
+                hashrateHistory: [], earningsHistory: [], tempHistory: [], powerHistory: [],
+            },
+            {
+                name: "Friend's Miner", ip: '', pool: 'manual', model: 'custom', wallet: '',
+                hashrate: 450, power: 14, elecCost: 0.12, hardwareCost: 600,
+                temp: 58, accepted: 11890, rejected: 45, uptime: 98.2,
+                axeosConnected: false, hashrate1h: 0, hashrate10m: 0,
+                fanRpm: 0, fanSpeed: 0, bestDiff: 0, bestSessionDiff: 0,
+                uptimeSeconds: 0, asicModel: '', stratumUrl: '', stratumUser: '',
+                frequency: 0, voltage: 0, hostname: '', vrTemp: 0,
+                hashrateHistory: [], earningsHistory: [], tempHistory: [], powerHistory: [],
+            }
+        ],
+        refreshInterval: 300,
+    };
+
+    let refreshTimer = null;
+    let charts = {};
+
+    // ===== INIT =====
+    async function init() {
+        loadState();
+        // Fetch live AxeOS data before generating history
+        const axePromises = state.miners.map((m, i) => m.ip ? fetchAxeOSData(i) : Promise.resolve());
+        await Promise.all(axePromises);
+        generateHistoricalData();
+        initCharts();
+        fetchBTCPrice();
+        fetchNetworkStats();
+        updateMinerDisplays();
+        updateProfitTable();
+        startAutoRefresh();
+
+        // Hardware model auto-fill
+        document.getElementById('s_m1Model').addEventListener('change', (e) => applyPreset(e.target.value, 1));
+        document.getElementById('s_m2Model').addEventListener('change', (e) => applyPreset(e.target.value, 2));
+    }
+
+    function applyPreset(model, minerNum) {
+        if (model !== 'custom' && HARDWARE_PRESETS[model]) {
+            const p = HARDWARE_PRESETS[model];
+            document.getElementById(`s_m${minerNum}Hashrate`).value = p.hashrate;
+            document.getElementById(`s_m${minerNum}Power`).value = p.power;
+        }
+    }
+
+    // ===== PERSISTENCE =====
+    function saveState() {
+        localStorage.setItem('btcMiningDashboard', JSON.stringify(state));
+    }
+
+    function loadState() {
+        const saved = localStorage.getItem('btcMiningDashboard');
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            state = { ...state, ...parsed };
+        }
+    }
+
+    // ===== API CALLS =====
+    async function fetchBTCPrice() {
+        try {
+            const resp = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true');
+            const data = await resp.json();
+            state.btcPrice = data.bitcoin.usd;
+            state.btcChange24h = data.bitcoin.usd_24h_change;
+
+            document.getElementById('btcPrice').textContent = '$' + state.btcPrice.toLocaleString(undefined, { maximumFractionDigits: 0 });
+            const changeEl = document.getElementById('btcChange');
+            const sign = state.btcChange24h >= 0 ? '+' : '';
+            changeEl.textContent = sign + state.btcChange24h.toFixed(2) + '%';
+            changeEl.className = 'change ' + (state.btcChange24h >= 0 ? 'up' : 'down');
+        } catch (e) {
+            console.warn('Failed to fetch BTC price:', e);
+        }
+    }
+
+    async function fetchNetworkStats() {
+        try {
+            const resp = await fetch('https://blockchain.info/q/hashrate');
+            const hashrate = await resp.text();
+            // blockchain.info returns in GH/s, convert to EH/s
+            state.networkHashrate = parseFloat(hashrate) / 1e9;
+        } catch (e) {
+            // Fallback: estimate from difficulty
+            state.networkHashrate = 750; // approximate EH/s
+        }
+
+        try {
+            const resp = await fetch('https://blockchain.info/q/getdifficulty');
+            const diff = await resp.text();
+            state.difficulty = parseFloat(diff);
+        } catch (e) {
+            state.difficulty = 110e12;
+        }
+
+        try {
+            const resp = await fetch('https://blockchain.info/q/getblockcount');
+            const height = await resp.text();
+            state.blockHeight = parseInt(height);
+        } catch (e) {
+            state.blockHeight = 885000;
+        }
+
+        updateNetworkDisplay();
+    }
+
+    function updateNetworkDisplay() {
+        document.getElementById('netHashrate').textContent = state.networkHashrate.toFixed(1) + ' EH/s';
+
+        const diffT = state.difficulty / 1e12;
+        document.getElementById('netDifficulty').textContent = diffT.toFixed(2) + ' T';
+
+        document.getElementById('blockHeight').textContent = state.blockHeight.toLocaleString();
+
+        // Next halving at every 210,000 blocks
+        const nextHalvingBlock = Math.ceil(state.blockHeight / 210000) * 210000;
+        const blocksLeft = nextHalvingBlock - state.blockHeight;
+        document.getElementById('nextHalving').textContent = blocksLeft.toLocaleString() + ' blocks';
+    }
+
+    // ===== AXEOS API =====
+    // Route through local proxy to avoid CORS issues.
+    // If served by serve_dashboard.py, uses /proxy/<ip>/path.
+    // Falls back to direct fetch if proxy unavailable.
+    function getMinerApiUrl(ip, path) {
+        if (!ip) return '';
+        // Strip any protocol prefix the user may have entered
+        const cleanIp = ip.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+        // Use proxy when served from localhost (via serve_dashboard.py)
+        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+            return '/proxy/' + cleanIp + path;
+        }
+        // Fallback: direct fetch (may fail due to CORS)
+        return 'http://' + cleanIp + path;
+    }
+
+    async function fetchAxeOSData(minerIndex) {
+        const m = state.miners[minerIndex];
+        if (!m.ip) { m.axeosConnected = false; return; }
+
+        const n = minerIndex + 1;
+        const url = getMinerApiUrl(m.ip, '/api/system/info');
+        try {
+            const resp = await fetch(url, {
+                signal: AbortSignal.timeout(5000)
+            });
+            const data = await resp.json();
+
+            m.axeosConnected = true;
+            m.hashrate = data.hashRate || 0;            // GH/s from AxeOS
+            m.hashrate1h = data.hashRate_1h || 0;
+            m.hashrate10m = data.hashRate_10m || 0;
+            m.temp = data.temp || 0;
+            m.vrTemp = data.vrTemp || 0;
+            m.power = data.power || 0;
+            m.fanRpm = data.fanrpm || 0;
+            m.fanSpeed = data.fanspeed || 0;
+            m.accepted = data.sharesAccepted || 0;
+            m.rejected = data.sharesRejected || 0;
+            m.bestDiff = data.bestDiff || 0;
+            m.bestSessionDiff = data.bestSessionDiff || 0;
+            m.uptimeSeconds = data.uptimeSeconds || 0;
+            m.asicModel = data.ASICModel || '';
+            m.stratumUrl = data.stratumURL || '';
+            m.stratumUser = data.stratumUser || '';
+            m.frequency = data.frequency || 0;
+            m.voltage = data.coreVoltageActual || data.coreVoltage || 0;
+            m.hostname = data.hostname || '';
+
+            // Update online/offline badge
+            const statusEl = document.getElementById(`miner${n}Status`);
+            statusEl.className = 'miner-status online';
+            statusEl.innerHTML = '<div class="dot"></div> Online';
+        } catch (e) {
+            console.warn(`AxeOS fetch failed for miner ${n} (${m.ip}):`, e);
+            m.axeosConnected = false;
+            const statusEl = document.getElementById(`miner${n}Status`);
+            statusEl.className = 'miner-status offline';
+            statusEl.innerHTML = '<div class="dot"></div> Unreachable';
+        }
+    }
+
+    async function testConnection(minerNum) {
+        const btn = document.getElementById(`s_m${minerNum}Test`);
+        const ipInput = document.getElementById(`s_m${minerNum}IP`);
+        const ip = ipInput.value.trim();
+        if (!ip) { btn.textContent = 'Enter IP'; btn.className = 'btn-test fail'; setTimeout(() => { btn.textContent = 'Test'; btn.className = 'btn-test'; }, 2000); return; }
+
+        btn.textContent = 'Testing...';
+        btn.className = 'btn-test';
+        const url = getMinerApiUrl(ip, '/api/system/info');
+        try {
+            const resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
+            const data = await resp.json();
+            btn.textContent = 'Connected! ' + (data.ASICModel || 'OK');
+            btn.className = 'btn-test success';
+            // Auto-fill fields from detected data
+            if (data.hashRate) document.getElementById(`s_m${minerNum}Hashrate`).value = data.hashRate.toFixed(1);
+            if (data.power) document.getElementById(`s_m${minerNum}Power`).value = data.power.toFixed(1);
+        } catch (e) {
+            btn.textContent = 'Failed';
+            btn.className = 'btn-test fail';
+        }
+        setTimeout(() => { btn.textContent = 'Test'; btn.className = 'btn-test'; }, 4000);
+    }
+
+    // Helper: convert hashrate to TH/s for profitability calc
+    // AxeOS returns GH/s, manual entry is TH/s
+    function getHashrateTH(miner) {
+        if (miner.ip && miner.axeosConnected) return miner.hashrate / 1000;
+        return miner.hashrate;
+    }
+
+    // Helper: format hashrate for display with smart units
+    function formatHashrate(value, isAxeOS) {
+        if (isAxeOS) {
+            if (value >= 1000) return { num: (value / 1000).toFixed(2), unit: 'TH/s' };
+            return { num: value.toFixed(1), unit: 'GH/s' };
+        }
+        return { num: value.toString(), unit: 'TH/s' };
+    }
+
+    // Helper: format uptime from seconds
+    function formatUptime(seconds) {
+        if (!seconds) return '--';
+        const days = Math.floor(seconds / 86400);
+        const hours = Math.floor((seconds % 86400) / 3600);
+        const mins = Math.floor((seconds % 3600) / 60);
+        if (days > 0) return days + 'd ' + hours + 'h';
+        if (hours > 0) return hours + 'h ' + mins + 'm';
+        return mins + 'm';
+    }
+
+    // Helper: format large difficulty numbers
+    function formatDiff(diff) {
+        if (!diff) return '--';
+        if (diff >= 1e12) return (diff / 1e12).toFixed(2) + 'T';
+        if (diff >= 1e9) return (diff / 1e9).toFixed(2) + 'G';
+        if (diff >= 1e6) return (diff / 1e6).toFixed(2) + 'M';
+        if (diff >= 1e3) return (diff / 1e3).toFixed(2) + 'K';
+        return diff.toFixed(0);
+    }
+
+    // ===== MINING CALCULATIONS =====
+    function calcDailyBTC(hashrateTH) {
+        // BTC earned per day = (hashrate * 86400 * block_reward) / (difficulty * 2^32)
+        const blockReward = 3.125; // post-2024 halving
+        const difficulty = state.difficulty || 110e12;
+        const dailyBTC = (hashrateTH * 1e12 * 86400 * blockReward) / (difficulty * Math.pow(2, 32));
+        return dailyBTC;
+    }
+
+    function calcPowerCostPerDay(powerW, costPerKWh) {
+        return (powerW / 1000) * 24 * costPerKWh;
+    }
+
+    // ===== DISPLAY UPDATES =====
+    function updateMinerDisplays() {
+        for (let i = 0; i < 2; i++) {
+            const m = state.miners[i];
+            const n = i + 1;
+            const isLive = m.ip && m.axeosConnected;
+
+            document.getElementById(`miner${n}Name`).textContent = m.name;
+            document.getElementById(`miner${n}Avatar`).textContent = m.name.charAt(0).toUpperCase();
+
+            // Pool info: show stratum URL when live, else configured pool
+            if (isLive && m.stratumUrl) {
+                const poolHost = m.stratumUrl.replace(/^stratum\+tcp:\/\//, '').replace(/:\d+$/, '');
+                document.getElementById(`miner${n}Pool`).textContent = (m.asicModel || 'Bitaxe') + ' | ' + poolHost;
+            } else {
+                document.getElementById(`miner${n}Pool`).textContent = 'Pool: ' + (m.pool === 'manual' ? 'Manual Entry' : m.pool);
+            }
+
+            // Hashrate: GH/s for AxeOS, TH/s for manual
+            const hr = formatHashrate(m.hashrate, isLive);
+            document.getElementById(`m${n}Hashrate`).innerHTML = hr.num + '<span class="metric-unit">' + hr.unit + '</span>';
+            if (isLive && m.hashrate1h) {
+                const avg1h = formatHashrate(m.hashrate1h, true);
+                document.getElementById(`m${n}HashrateAvg`).textContent = '1h avg: ' + avg1h.num + ' ' + avg1h.unit;
+            } else {
+                const hashTH = getHashrateTH(m);
+                const avg = hashTH * (0.95 + Math.random() * 0.08);
+                document.getElementById(`m${n}HashrateAvg`).textContent = '24h avg: ' + avg.toFixed(1) + ' TH/s';
+            }
+
+            // Temperature + fan info
+            const tempVal = typeof m.temp === 'number' ? m.temp.toFixed(1) : m.temp;
+            document.getElementById(`m${n}Temp`).innerHTML = tempVal + '<span class="metric-unit">&deg;C</span>';
+            const tempStatus = m.temp < 50 ? 'Cool' : m.temp < 65 ? 'Normal' : m.temp < 75 ? 'Warm' : 'HOT!';
+            const tempColor = m.temp < 50 ? 'var(--accent-cyan)' : m.temp < 65 ? 'var(--accent-green)' : m.temp < 75 ? 'var(--accent-orange)' : 'var(--accent-red)';
+            let tempSub = tempStatus;
+            if (isLive && m.fanRpm) tempSub += ' | Fan: ' + m.fanRpm + ' RPM';
+            document.getElementById(`m${n}TempStatus`).textContent = tempSub;
+            document.getElementById(`m${n}TempStatus`).style.color = tempColor;
+
+            // Power + efficiency
+            const powerVal = typeof m.power === 'number' ? m.power.toFixed(1) : m.power;
+            document.getElementById(`m${n}Power`).innerHTML = powerVal + '<span class="metric-unit">W</span>';
+            const hashTH = getHashrateTH(m);
+            const efficiency = hashTH > 0 ? ((m.power / hashTH) * 1000).toFixed(1) : '--';
+            let effLabel = efficiency + ' J/TH';
+            if (isLive && m.frequency) effLabel += ' | ' + m.frequency + ' MHz';
+            document.getElementById(`m${n}Efficiency`).textContent = effLabel;
+
+            // Earnings
+            const dailyBTC = calcDailyBTC(hashTH);
+            document.getElementById(`m${n}EarningsBTC`).textContent = dailyBTC.toFixed(8) + ' BTC';
+            const dailyUSD = dailyBTC * state.btcPrice;
+            document.getElementById(`m${n}EarningsUSD`).textContent = '$' + dailyUSD.toFixed(2);
+
+            // Shares
+            document.getElementById(`m${n}Shares`).textContent = m.accepted.toLocaleString() + ' / ' + m.rejected.toLocaleString();
+            const totalShares = m.accepted + m.rejected;
+            const rejectRate = totalShares > 0 ? ((m.rejected / totalShares) * 100).toFixed(2) : '0.00';
+            document.getElementById(`m${n}RejectRate`).textContent = 'Reject: ' + rejectRate + '%';
+            document.getElementById(`m${n}RejectRate`).style.color = parseFloat(rejectRate) > 1 ? 'var(--accent-red)' : 'var(--accent-green)';
+
+            // Uptime + best difficulty
+            if (isLive) {
+                document.getElementById(`m${n}Uptime`).textContent = formatUptime(m.uptimeSeconds);
+                const bestStr = 'Best: ' + formatDiff(m.bestDiff);
+                document.getElementById(`m${n}UptimePct`).textContent = bestStr;
+                document.getElementById(`m${n}UptimePct`).style.color = 'var(--accent-purple)';
+            } else {
+                const uptimeDays = Math.floor(m.uptime * 3.65);
+                document.getElementById(`m${n}Uptime`).textContent = uptimeDays + 'd';
+                document.getElementById(`m${n}UptimePct`).textContent = m.uptime + '%';
+                document.getElementById(`m${n}UptimePct`).style.color = '';
+            }
+        }
+
+        document.getElementById('lastUpdated').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
+        saveState();
+    }
+
+    function updateProfitTable() {
+        const tbody = document.getElementById('profitTable');
+        let html = '';
+
+        for (let i = 0; i < 2; i++) {
+            const m = state.miners[i];
+            const tagColor = i === 0 ? 'var(--miner1-color)' : 'var(--miner2-color)';
+            const dailyBTC = calcDailyBTC(getHashrateTH(m));
+            const dailyRevenue = dailyBTC * state.btcPrice;
+            const dailyPowerCost = calcPowerCostPerDay(m.power, m.elecCost);
+            const dailyProfit = dailyRevenue - dailyPowerCost;
+            const weeklyProfit = dailyProfit * 7;
+            const monthlyProfit = dailyProfit * 30;
+            const yearlyProfit = dailyProfit * 365;
+            const roiDays = dailyProfit > 0 ? Math.ceil(m.hardwareCost / dailyProfit) : Infinity;
+
+            html += `<tr>
+                <td><span class="miner-tag" style="background:${tagColor}22;color:${tagColor};">${m.name}</span></td>
+                <td>$${dailyRevenue.toFixed(2)}</td>
+                <td style="color:var(--accent-red);">-$${dailyPowerCost.toFixed(2)}</td>
+                <td class="${dailyProfit >= 0 ? 'highlight' : ''}" style="${dailyProfit < 0 ? 'color:var(--accent-red);' : ''}">$${dailyProfit.toFixed(2)}</td>
+                <td class="${weeklyProfit >= 0 ? 'highlight' : ''}" style="${weeklyProfit < 0 ? 'color:var(--accent-red);' : ''}">$${weeklyProfit.toFixed(2)}</td>
+                <td class="${monthlyProfit >= 0 ? 'highlight' : ''}" style="${monthlyProfit < 0 ? 'color:var(--accent-red);' : ''}">$${monthlyProfit.toFixed(2)}</td>
+                <td class="${yearlyProfit >= 0 ? 'highlight' : ''}" style="${yearlyProfit < 0 ? 'color:var(--accent-red);' : ''}">$${yearlyProfit.toFixed(2)}</td>
+                <td>${roiDays === Infinity ? 'Never' : roiDays + ' days'}</td>
+            </tr>`;
+        }
+
+        // Combined row
+        const totalDailyRev = state.miners.reduce((s, m) => s + calcDailyBTC(getHashrateTH(m)) * state.btcPrice, 0);
+        const totalDailyCost = state.miners.reduce((s, m) => s + calcPowerCostPerDay(m.power, m.elecCost), 0);
+        const totalDailyProfit = totalDailyRev - totalDailyCost;
+
+        html += `<tr style="font-weight:700;border-top:2px solid var(--border);">
+            <td>Combined</td>
+            <td>$${totalDailyRev.toFixed(2)}</td>
+            <td style="color:var(--accent-red);">-$${totalDailyCost.toFixed(2)}</td>
+            <td class="highlight">$${totalDailyProfit.toFixed(2)}</td>
+            <td class="highlight">$${(totalDailyProfit * 7).toFixed(2)}</td>
+            <td class="highlight">$${(totalDailyProfit * 30).toFixed(2)}</td>
+            <td class="highlight">$${(totalDailyProfit * 365).toFixed(2)}</td>
+            <td>--</td>
+        </tr>`;
+
+        tbody.innerHTML = html;
+    }
+
+    // ===== CHARTS =====
+    function generateHistoricalData() {
+        const now = Date.now();
+        for (let i = 0; i < 2; i++) {
+            const m = state.miners[i];
+            if (m.hashrateHistory.length > 0) continue;
+
+            m.hashrateHistory = [];
+            m.earningsHistory = [];
+            m.tempHistory = [];
+            m.powerHistory = [];
+
+            const baseHR = m.hashrate; // GH/s if AxeOS, TH/s if manual
+            const baseTH = getHashrateTH(m);
+            for (let h = 168; h >= 0; h--) {
+                const time = now - h * 3600000;
+                const hrVariance = baseHR * (0.92 + Math.random() * 0.12);
+                m.hashrateHistory.push({ time, value: hrVariance });
+
+                const hrTH = baseTH * (0.92 + Math.random() * 0.12);
+                const dailyBTC = calcDailyBTC(hrTH);
+                m.earningsHistory.push({ time, value: dailyBTC });
+
+                const tempVariance = m.temp + (Math.random() * 8 - 4);
+                m.tempHistory.push({ time, value: tempVariance });
+
+                const powerVariance = m.power * (0.95 + Math.random() * 0.08);
+                m.powerHistory.push({ time, value: powerVariance });
+            }
+        }
+    }
+
+    function getLabels(data, period) {
+        const cutoff = period === '24h' ? 24 : period === '7d' ? 168 : 720;
+        const slice = data.slice(-cutoff);
+        return slice.map(d => {
+            const date = new Date(d.time);
+            if (period === '24h') return date.getHours() + ':00';
+            return (date.getMonth() + 1) + '/' + date.getDate();
+        });
+    }
+
+    function getValues(data, period) {
+        const cutoff = period === '24h' ? 24 : period === '7d' ? 168 : 720;
+        return data.slice(-cutoff).map(d => d.value);
+    }
+
+    function initCharts() {
+        const chartDefaults = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { labels: { color: '#94a3b8', font: { size: 12 } } },
+            },
+            scales: {
+                x: { ticks: { color: '#64748b', maxTicksLimit: 12 }, grid: { color: '#1e293b' } },
+                y: { ticks: { color: '#64748b' }, grid: { color: '#1e293b' } },
+            }
+        };
+
+        // Hashrate Chart
+        charts.hashrate = new Chart(document.getElementById('hashrateChart'), {
+            type: 'line',
+            data: {
+                labels: getLabels(state.miners[0].hashrateHistory, '24h'),
+                datasets: [
+                    {
+                        label: state.miners[0].name,
+                        data: getValues(state.miners[0].hashrateHistory, '24h'),
+                        borderColor: '#3b82f6', backgroundColor: '#3b82f611',
+                        fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2,
+                    },
+                    {
+                        label: state.miners[1].name,
+                        data: getValues(state.miners[1].hashrateHistory, '24h'),
+                        borderColor: '#f59e0b', backgroundColor: '#f59e0b11',
+                        fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2,
+                    }
+                ]
+            },
+            options: { ...chartDefaults, scales: { ...chartDefaults.scales, y: { ...chartDefaults.scales.y, title: { display: true, text: state.miners[0].ip ? 'GH/s' : 'TH/s', color: '#64748b' } } } }
+        });
+
+        // Earnings Chart
+        const earningsLabels = getLabels(state.miners[0].earningsHistory, '7d');
+        const earningsData1 = getValues(state.miners[0].earningsHistory, '7d');
+        const earningsData2 = getValues(state.miners[1].earningsHistory, '7d');
+        // Aggregate to daily
+        const dailyLabels = [], dailyData1 = [], dailyData2 = [];
+        for (let i = 0; i < earningsData1.length; i += 24) {
+            const chunk1 = earningsData1.slice(i, i + 24);
+            const chunk2 = earningsData2.slice(i, i + 24);
+            if (chunk1.length > 0) {
+                dailyLabels.push(earningsLabels[i]);
+                dailyData1.push(chunk1.reduce((a, b) => a + b, 0) / chunk1.length);
+                dailyData2.push(chunk2.reduce((a, b) => a + b, 0) / chunk2.length);
+            }
+        }
+
+        charts.earnings = new Chart(document.getElementById('earningsChart'), {
+            type: 'bar',
+            data: {
+                labels: dailyLabels,
+                datasets: [
+                    { label: state.miners[0].name, data: dailyData1, backgroundColor: '#3b82f6aa', borderRadius: 4 },
+                    { label: state.miners[1].name, data: dailyData2, backgroundColor: '#f59e0baa', borderRadius: 4 },
+                ]
+            },
+            options: { ...chartDefaults, scales: { ...chartDefaults.scales, y: { ...chartDefaults.scales.y, title: { display: true, text: 'BTC/day', color: '#64748b' } } } }
+        });
+
+        // Temp & Power Chart
+        charts.tempPower = new Chart(document.getElementById('tempPowerChart'), {
+            type: 'line',
+            data: {
+                labels: getLabels(state.miners[0].tempHistory, '24h'),
+                datasets: [
+                    {
+                        label: state.miners[0].name + ' Temp',
+                        data: getValues(state.miners[0].tempHistory, '24h'),
+                        borderColor: '#3b82f6', borderWidth: 2, tension: 0.4, pointRadius: 0, yAxisID: 'y',
+                    },
+                    {
+                        label: state.miners[1].name + ' Temp',
+                        data: getValues(state.miners[1].tempHistory, '24h'),
+                        borderColor: '#f59e0b', borderWidth: 2, tension: 0.4, pointRadius: 0, yAxisID: 'y',
+                    },
+                ]
+            },
+            options: {
+                ...chartDefaults,
+                scales: {
+                    x: chartDefaults.scales.x,
+                    y: { ...chartDefaults.scales.y, title: { display: true, text: 'Temp (C)', color: '#64748b' }, position: 'left' },
+                }
+            }
+        });
+
+        // Shares Doughnut
+        charts.shares = new Chart(document.getElementById('sharesChart'), {
+            type: 'doughnut',
+            data: {
+                labels: [
+                    state.miners[0].name + ' Accepted',
+                    state.miners[0].name + ' Rejected',
+                    state.miners[1].name + ' Accepted',
+                    state.miners[1].name + ' Rejected'
+                ],
+                datasets: [{
+                    data: [
+                        state.miners[0].accepted, state.miners[0].rejected,
+                        state.miners[1].accepted, state.miners[1].rejected
+                    ],
+                    backgroundColor: ['#3b82f6', '#3b82f644', '#f59e0b', '#f59e0b44'],
+                    borderWidth: 0,
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 11 }, padding: 12 } } },
+                cutout: '65%',
+            }
+        });
+
+        // Efficiency Comparison Bar
+        const eff1 = (state.miners[0].power / state.miners[0].hashrate);
+        const eff2 = (state.miners[1].power / state.miners[1].hashrate);
+        charts.efficiency = new Chart(document.getElementById('efficiencyChart'), {
+            type: 'bar',
+            data: {
+                labels: ['J/TH (lower is better)', 'Hashrate (TH/s)', 'Power (W)'],
+                datasets: [
+                    { label: state.miners[0].name, data: [eff1, state.miners[0].hashrate, state.miners[0].power / 100], backgroundColor: '#3b82f6aa', borderRadius: 4 },
+                    { label: state.miners[1].name, data: [eff2, state.miners[1].hashrate, state.miners[1].power / 100], backgroundColor: '#f59e0baa', borderRadius: 4 },
+                ]
+            },
+            options: { ...chartDefaults, indexAxis: 'y' }
+        });
+    }
+
+    function updateCharts() {
+        // Hashrate
+        charts.hashrate.data.labels = getLabels(state.miners[0].hashrateHistory, '24h');
+        charts.hashrate.data.datasets[0].data = getValues(state.miners[0].hashrateHistory, '24h');
+        charts.hashrate.data.datasets[0].label = state.miners[0].name;
+        charts.hashrate.data.datasets[1].data = getValues(state.miners[1].hashrateHistory, '24h');
+        charts.hashrate.data.datasets[1].label = state.miners[1].name;
+        charts.hashrate.update();
+
+        // Shares
+        charts.shares.data.labels = [
+            state.miners[0].name + ' Accepted', state.miners[0].name + ' Rejected',
+            state.miners[1].name + ' Accepted', state.miners[1].name + ' Rejected'
+        ];
+        charts.shares.data.datasets[0].data = [
+            state.miners[0].accepted, state.miners[0].rejected,
+            state.miners[1].accepted, state.miners[1].rejected
+        ];
+        charts.shares.update();
+
+        // Efficiency
+        const eff1 = (state.miners[0].power / state.miners[0].hashrate);
+        const eff2 = (state.miners[1].power / state.miners[1].hashrate);
+        charts.efficiency.data.datasets[0].label = state.miners[0].name;
+        charts.efficiency.data.datasets[0].data = [eff1, state.miners[0].hashrate, state.miners[0].power / 100];
+        charts.efficiency.data.datasets[1].label = state.miners[1].name;
+        charts.efficiency.data.datasets[1].data = [eff2, state.miners[1].hashrate, state.miners[1].power / 100];
+        charts.efficiency.update();
+    }
+
+    function setHashratePeriod(period, btn) {
+        btn.parentElement.querySelectorAll('.chart-tab').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        charts.hashrate.data.labels = getLabels(state.miners[0].hashrateHistory, period);
+        charts.hashrate.data.datasets[0].data = getValues(state.miners[0].hashrateHistory, period);
+        charts.hashrate.data.datasets[1].data = getValues(state.miners[1].hashrateHistory, period);
+        charts.hashrate.update();
+    }
+
+    function setEarningsPeriod(period, btn) {
+        btn.parentElement.querySelectorAll('.chart-tab').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        // Recalculate daily aggregation
+        const earningsData1 = getValues(state.miners[0].earningsHistory, period);
+        const earningsData2 = getValues(state.miners[1].earningsHistory, period);
+        const labels = getLabels(state.miners[0].earningsHistory, period);
+        const dL = [], dD1 = [], dD2 = [];
+        for (let i = 0; i < earningsData1.length; i += 24) {
+            const c1 = earningsData1.slice(i, i + 24);
+            const c2 = earningsData2.slice(i, i + 24);
+            if (c1.length > 0) {
+                dL.push(labels[i]);
+                dD1.push(c1.reduce((a, b) => a + b, 0) / c1.length);
+                dD2.push(c2.reduce((a, b) => a + b, 0) / c2.length);
+            }
+        }
+        charts.earnings.data.labels = dL;
+        charts.earnings.data.datasets[0].data = dD1;
+        charts.earnings.data.datasets[1].data = dD2;
+        charts.earnings.update();
+    }
+
+    // ===== SETTINGS =====
+    function openSettings() {
+        const m1 = state.miners[0], m2 = state.miners[1];
+        document.getElementById('s_m1Name').value = m1.name;
+        document.getElementById('s_m1IP').value = m1.ip;
+        document.getElementById('s_m1Pool').value = m1.pool;
+        document.getElementById('s_m1Model').value = m1.model;
+        document.getElementById('s_m1Wallet').value = m1.wallet;
+        document.getElementById('s_m1Hashrate').value = m1.hashrate;
+        document.getElementById('s_m1Power').value = m1.power;
+        document.getElementById('s_m1ElecCost').value = m1.elecCost;
+        document.getElementById('s_m1HardwareCost').value = m1.hardwareCost;
+
+        document.getElementById('s_m2Name').value = m2.name;
+        document.getElementById('s_m2IP').value = m2.ip;
+        document.getElementById('s_m2Pool').value = m2.pool;
+        document.getElementById('s_m2Model').value = m2.model;
+        document.getElementById('s_m2Wallet').value = m2.wallet;
+        document.getElementById('s_m2Hashrate').value = m2.hashrate;
+        document.getElementById('s_m2Power').value = m2.power;
+        document.getElementById('s_m2ElecCost').value = m2.elecCost;
+        document.getElementById('s_m2HardwareCost').value = m2.hardwareCost;
+
+        document.getElementById('s_refreshInterval').value = state.refreshInterval;
+
+        document.getElementById('settingsModal').classList.add('active');
+    }
+
+    function closeSettings() {
+        document.getElementById('settingsModal').classList.remove('active');
+    }
+
+    function saveSettings() {
+        state.miners[0].name = document.getElementById('s_m1Name').value || 'My Miner';
+        state.miners[0].ip = document.getElementById('s_m1IP').value.trim();
+        state.miners[0].pool = document.getElementById('s_m1Pool').value;
+        state.miners[0].model = document.getElementById('s_m1Model').value;
+        state.miners[0].wallet = document.getElementById('s_m1Wallet').value;
+        state.miners[0].hashrate = parseFloat(document.getElementById('s_m1Hashrate').value) || 0;
+        state.miners[0].power = parseFloat(document.getElementById('s_m1Power').value) || 0;
+        state.miners[0].elecCost = parseFloat(document.getElementById('s_m1ElecCost').value) || 0;
+        state.miners[0].hardwareCost = parseFloat(document.getElementById('s_m1HardwareCost').value) || 0;
+
+        state.miners[1].name = document.getElementById('s_m2Name').value || "Friend's Miner";
+        state.miners[1].ip = document.getElementById('s_m2IP').value.trim();
+        state.miners[1].pool = document.getElementById('s_m2Pool').value;
+        state.miners[1].model = document.getElementById('s_m2Model').value;
+        state.miners[1].wallet = document.getElementById('s_m2Wallet').value;
+        state.miners[1].hashrate = parseFloat(document.getElementById('s_m2Hashrate').value) || 0;
+        state.miners[1].power = parseFloat(document.getElementById('s_m2Power').value) || 0;
+        state.miners[1].elecCost = parseFloat(document.getElementById('s_m2ElecCost').value) || 0;
+        state.miners[1].hardwareCost = parseFloat(document.getElementById('s_m2HardwareCost').value) || 0;
+
+        state.refreshInterval = parseInt(document.getElementById('s_refreshInterval').value);
+
+        // Regenerate history for new hashrate values
+        state.miners[0].hashrateHistory = [];
+        state.miners[1].hashrateHistory = [];
+        state.miners[0].earningsHistory = [];
+        state.miners[1].earningsHistory = [];
+        state.miners[0].tempHistory = [];
+        state.miners[1].tempHistory = [];
+        generateHistoricalData();
+
+        updateMinerDisplays();
+        updateProfitTable();
+        updateCharts();
+        startAutoRefresh();
+        closeSettings();
+        saveState();
+    }
+
+    // ===== AUTO REFRESH =====
+    function startAutoRefresh() {
+        if (refreshTimer) clearInterval(refreshTimer);
+        if (state.refreshInterval > 0) {
+            refreshTimer = setInterval(refreshData, state.refreshInterval * 1000);
+        }
+    }
+
+    async function refreshData() {
+        // Fetch live data from AxeOS for miners with IPs
+        const axePromises = state.miners.map((m, i) => m.ip ? fetchAxeOSData(i) : Promise.resolve());
+        await Promise.all(axePromises);
+
+        // Add new data point for history
+        const now = Date.now();
+        for (let i = 0; i < 2; i++) {
+            const m = state.miners[i];
+            const isLive = m.ip && m.axeosConnected;
+
+            // Use real hashrate value (GH/s for AxeOS, TH/s for manual)
+            m.hashrateHistory.push({ time: now, value: m.hashrate });
+
+            const hrTH = getHashrateTH(m);
+            m.earningsHistory.push({ time: now, value: calcDailyBTC(hrTH) });
+            m.tempHistory.push({ time: now, value: m.temp });
+            m.powerHistory.push({ time: now, value: m.power });
+
+            // Keep history manageable
+            if (m.hashrateHistory.length > 720) {
+                m.hashrateHistory = m.hashrateHistory.slice(-720);
+                m.earningsHistory = m.earningsHistory.slice(-720);
+                m.tempHistory = m.tempHistory.slice(-720);
+                m.powerHistory = m.powerHistory.slice(-720);
+            }
+
+            // Only simulate share growth for non-live miners
+            if (!isLive) {
+                m.accepted += Math.floor(Math.random() * 10 + 5);
+                m.rejected += Math.random() < 0.1 ? 1 : 0;
+            }
+        }
+
+        fetchBTCPrice();
+        fetchNetworkStats();
+        updateMinerDisplays();
+        updateProfitTable();
+        updateCharts();
+    }
+
+    // Close modal on overlay click
+    document.getElementById('settingsModal').addEventListener('click', function(e) {
+        if (e.target === this) closeSettings();
+    });
+
+    // Start
+    init();
+    </script>
+</body>
+</html>
