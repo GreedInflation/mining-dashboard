@@ -838,8 +838,9 @@
         if (!ip) return '';
         // Strip any protocol prefix the user may have entered
         const cleanIp = ip.replace(/^https?:\/\//, '').replace(/\/+$/, '');
-        // Use proxy when served from localhost (via serve_dashboard.py)
-        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+        // Always use proxy when served via serve_dashboard.py (localhost, Cloudflare tunnel, etc.)
+        // Only fall back to direct fetch when opened as a file
+        if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
             return '/proxy/' + cleanIp + path;
         }
         // Fallback: direct fetch (may fail due to CORS)
