@@ -71,6 +71,37 @@ def proxy_request(miner_path):
         return jsonify({'error': f'Proxy error: {str(e)}'}), 500
 
 
+@app.route('/api/pool-data')
+def pool_data():
+    """Fetch data from Braiins Pool API for both miners."""
+    token1 = request.headers.get('X-Token-1', '')
+    token2 = request.headers.get('X-Token-2', '')
+    result = {}
+
+    for key, token in [('miner1', token1), ('miner2', token2)]:
+        if not token:
+            continue
+        try:
+            profile_r = requests.get(
+                'https://pool.braiins.com/accounts/profile/json/btc/',
+                headers={'SlushPool-Auth-Token': token},
+                timeout=10
+            )
+            workers_r = requests.get(
+                'https://pool.braiins.com/accounts/workers/json/btc/',
+                headers={'SlushPool-Auth-Token': token},
+                timeout=10
+            )
+            result[key] = {
+                'profile': profile_r.json(),
+                'workers': workers_r.json()
+            }
+        except Exception as e:
+            result[key] = {'error': str(e)}
+
+    return jsonify(result)
+
+
 @app.after_request
 def add_cors_headers(response):
     """Add CORS headers to all responses"""
